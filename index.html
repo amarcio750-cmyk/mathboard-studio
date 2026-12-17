@@ -2111,6 +2111,27 @@
           ctx.beginPath();
           ctx.ellipse(cx, y + h - ry, rx, ry, 0, Math.PI, Math.PI * 2);
           ctx.stroke();
+        } else if (solid === 'cone') {
+          const rx = w / 2;
+          const ry = h * 0.14;
+          const cx = x + rx;
+          const baseY = y + h - ry;
+          // Vértice superior e geratrizes laterais
+          ctx.beginPath();
+          ctx.moveTo(cx, y);
+          ctx.lineTo(x, baseY);
+          ctx.moveTo(cx, y);
+          ctx.lineTo(x + w, baseY);
+          ctx.stroke();
+          // Base elíptica (parte frontal sólida)
+          ctx.beginPath();
+          ctx.ellipse(cx, baseY, rx, ry, 0, 0, Math.PI);
+          ctx.stroke();
+          // Base elíptica (parte traseira tracejada)
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.ellipse(cx, baseY, rx, ry, 0, Math.PI, Math.PI * 2);
+          ctx.stroke();
         } else if (solid === 'sphere') {
           const r = Math.min(w, h) / 2;
           const cx = x + w / 2;
