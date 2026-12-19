@@ -9,6 +9,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- PDF.js para abrir provas e listas em PDF diretamente na lousa -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- jsPDF para exportar a aula inteira em PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -138,6 +140,12 @@
         <button data-bg="cartesian" class="bg-selector px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition text-left flex items-center gap-2">
           <i data-lucide="axis-3d" class="w-3.5 h-3.5"></i> Cartesiano X/Y
         </button>
+        <button data-bg="dotgrid" class="bg-selector px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition text-left flex items-center gap-2">
+          <i data-lucide="grip" class="w-3.5 h-3.5"></i> Pontilhado
+        </button>
+        <button data-bg="isometric" class="bg-selector px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition text-left flex items-center gap-2">
+          <i data-lucide="box" class="w-3.5 h-3.5"></i> Isométrico
+        </button>
         <button data-bg="blackboard" class="bg-selector col-span-2 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition text-left flex items-center gap-2">
           <i data-lucide="monitor" class="w-3.5 h-3.5"></i> Quadro-Negro
         </button>
@@ -176,6 +184,9 @@
       <div class="grid grid-cols-1 gap-1.5">
         <button id="exportPngBtn" class="w-full px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 transition">
           <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i> Exportar Lousa Atual (PNG)
+        </button>
+        <button id="exportPdfLessonBtn" class="w-full px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-2 transition">
+          <i data-lucide="file-down" class="w-4 h-4"></i> Exportar Aula Inteira (PDF)
         </button>
         <div class="grid grid-cols-2 gap-1.5">
           <button id="saveProjectBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
@@ -534,10 +545,11 @@
 
         <div class="p-3 space-y-3 text-xs">
           <!-- Abas do Laboratório -->
-          <div class="grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[10px] font-bold">
-            <button type="button" data-geotab="trig" class="geo-tab-btn py-1.5 rounded-lg bg-amber-500 text-slate-950">Trigonometria</button>
-            <button type="button" data-geotab="afim" class="geo-tab-btn py-1.5 rounded-lg text-slate-300 hover:text-white">Afim (ax+b)</button>
-            <button type="button" data-geotab="quad" class="geo-tab-btn py-1.5 rounded-lg text-slate-300 hover:text-white">Quadrática</button>
+          <div class="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-[10px] font-bold">
+            <button type="button" data-geotab="trig" class="geo-tab-btn py-1.5 rounded-lg bg-amber-500 text-slate-950">Trig.</button>
+            <button type="button" data-geotab="afim" class="geo-tab-btn py-1.5 rounded-lg text-slate-300 hover:text-white">Afim</button>
+            <button type="button" data-geotab="quad" class="geo-tab-btn py-1.5 rounded-lg text-slate-300 hover:text-white">Parábola</button>
+            <button type="button" data-geotab="bhaskara" class="geo-tab-btn py-1.5 rounded-lg text-slate-300 hover:text-white">Bhaskara</button>
           </div>
 
           <!-- Painel 1: Ciclo Trigonométrico -->
@@ -617,114 +629,28 @@
               Plotar Parábola no Plano Cartesiano
             </button>
           </div>
-        </div>
-      </div>
 
-      <!-- Barra de Navegação de PDF (aparece apenas quando um PDF é carregado) -->
-      <div id="pdfNavBar" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-[#0f172a]/95 text-white border border-emerald-500/70 rounded-xl px-3 py-1.5 shadow-xl flex items-center gap-2 text-xs">
-        <i data-lucide="file-text" class="w-3.5 h-3.5 text-emerald-400"></i>
-        <span id="pdfPageInfo" class="font-mono-math font-bold text-[11px]">PDF: 1 / 1</span>
-        <button id="pdfPrevPageBtn" class="p-1 hover:bg-slate-800 rounded text-slate-300 hover:text-white" title="Página anterior do PDF"><i data-lucide="chevron-left" class="w-3.5 h-3.5"></i></button>
-        <button id="pdfNextPageBtn" class="p-1 hover:bg-slate-800 rounded text-slate-300 hover:text-white" title="Próxima página do PDF"><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></button>
-        <button id="pdfCloseBarBtn" class="p-1 hover:bg-red-500/20 rounded text-slate-400 hover:text-red-400" title="Fechar barra PDF"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
-      </div>
-
-      <!-- =================================================================
-           3. BARRA DE FERRAMENTAS INFERIOR FLUTUANTE (DOCK)
-           ================================================================= -->
-      <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[96vw]">
-        <div class="bg-[#0f172a]/95 backdrop-blur-md text-white border border-slate-700/80 rounded-2xl px-2.5 py-2 shadow-2xl flex items-center gap-2 overflow-x-auto">
-          <!-- 1. Navegação: Seta (Seleção) e Mão (Mover Lousa) -->
-          <div class="flex items-center gap-1">
-            <button data-tool="select" class="tool-btn p-2 rounded-xl hover:bg-slate-800 text-slate-300 transition" title="Seta / Selecionar (V)">
-              <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
-            </button>
-            <button data-tool="hand" class="tool-btn p-2 rounded-xl hover:bg-slate-800 text-slate-300 transition" title="Mão / Mover Lousa (H ou Espaço)">
-              <i data-lucide="hand" class="w-4 h-4"></i>
-            </button>
-          </div>
-
-          <div class="h-6 w-[1px] bg-slate-700 shrink-0"></div>
-
-          <!-- 2. Escrita, Borracha, Texto e Cores da Caneta -->
-          <div class="flex items-center gap-1">
-            <button data-tool="pen" class="tool-btn active p-2 rounded-xl bg-amber-500 text-slate-950 transition" title="Caneta">
-              <i data-lucide="pen-tool" class="w-4 h-4"></i>
-            </button>
-            <button data-tool="highlighter" class="tool-btn p-2 rounded-xl hover:bg-slate-800 text-slate-300 transition" title="Marca-Texto">
-              <i data-lucide="highlighter" class="w-4 h-4"></i>
-            </button>
-            <button data-tool="eraser" class="tool-btn p-2 rounded-xl hover:bg-slate-800 text-slate-300 transition" title="Borracha (Alcance Ampliado)">
-              <i data-lucide="eraser" class="w-4 h-4"></i>
-            </button>
-            <button data-tool="text" class="tool-btn p-2 rounded-xl hover:bg-slate-800 text-slate-300 transition" title="Texto / Símbolos Matemáticos">
-              <i data-lucide="type" class="w-4 h-4"></i>
-            </button>
-            <div class="flex items-center gap-1 ml-1 px-1.5 py-1 bg-slate-900 rounded-xl border border-slate-800">
-              <button data-color="#0f172a" class="color-btn w-4 h-4 rounded-full bg-slate-950 border border-slate-400 ring-2 ring-amber-400" title="Preto / Branco Giz"></button>
-              <button data-color="#2563eb" class="color-btn w-4 h-4 rounded-full bg-blue-600" title="Azul"></button>
-              <button data-color="#ef4444" class="color-btn w-4 h-4 rounded-full bg-red-500" title="Vermelho"></button>
-              <button data-color="#10b981" class="color-btn w-4 h-4 rounded-full bg-emerald-500" title="Verde"></button>
-              <button data-color="#f59e0b" class="color-btn w-4 h-4 rounded-full bg-amber-500" title="Âmbar"></button>
+          <!-- Painel 4: Gerador de Resolução Passo a Passo (Bhaskara) -->
+          <div id="geo-panel-bhaskara" class="geo-panel hidden space-y-2.5">
+            <div class="grid grid-cols-3 gap-1.5">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5 font-semibold">a</label>
+                <input id="bhaA" type="number" step="0.5" value="1" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono-math text-white text-center" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5 font-semibold">b</label>
+                <input id="bhaB" type="number" step="0.5" value="-5" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono-math text-white text-center" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5 font-semibold">c</label>
+                <input id="bhaC" type="number" step="0.5" value="6" class="w-full px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono-math text-white text-center" />
+              </div>
             </div>
-          </div>
-
-          <div class="h-6 w-[1px] bg-slate-700 shrink-0"></div>
-
-          <!-- 3. Menu Agrupado: Figuras Geométricas -->
-          <div class="flex items-center gap-1">
-            <button id="toggleShapesMenuBtn" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-semibold transition border border-slate-700" title="Figuras Geométricas 2D e Sólidos 3D">
-              <i data-lucide="shapes" class="w-4 h-4"></i>
-              <span class="hidden lg:inline">Figuras</span>
-            </button>
-          </div>
-
-          <div class="h-6 w-[1px] bg-slate-700 shrink-0"></div>
-
-          <!-- 4. Instrumentos Geométricos & Frações/Barras Singapura -->
-          <div class="flex items-center gap-1">
-            <button id="toggleRulerBtn" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-semibold transition border border-slate-700" title="Régua Virtual Interativa">
-              <i data-lucide="ruler" class="w-4 h-4"></i>
-              <span class="hidden xl:inline">Régua</span>
-            </button>
-            <button id="toggleProtractorBtn" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-400 text-xs font-semibold transition border border-slate-700" title="Transferidor 180° Interativo">
-              <i data-lucide="gauge" class="w-4 h-4"></i>
-              <span class="hidden xl:inline">Transferidor</span>
-            </button>
-            <button id="toggleCompassBtn" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-semibold transition border border-slate-700" title="Compasso Virtual">
-              <i data-lucide="compass" class="w-4 h-4"></i>
-              <span class="hidden xl:inline">Compasso</span>
-            </button>
-            <button id="toggleManipulativesBtn" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-purple-300 text-xs font-semibold transition border border-slate-700" title="Frações Visuais e Modelo de Barras de Singapura">
-              <i data-lucide="blocks" class="w-4 h-4"></i>
-              <span class="hidden lg:inline">Frações & Barras</span>
-            </button>
-          </div>
-
-          <div class="h-6 w-[1px] bg-slate-700 shrink-0"></div>
-
-          <!-- 5. Espessura do Traço, Desfazer e Limpar -->
-          <div class="hidden sm:flex items-center gap-1 bg-slate-900 rounded-xl p-1 border border-slate-800">
-            <button data-size="2.5" class="size-btn active w-6 h-6 rounded-lg bg-slate-700 flex items-center justify-center" title="Espessura Fina">
-              <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
-            </button>
-            <button data-size="5" class="size-btn w-6 h-6 rounded-lg hover:bg-slate-800 flex items-center justify-center" title="Espessura Média">
-              <span class="w-2.5 h-2.5 rounded-full bg-white"></span>
-            </button>
-            <button data-size="9" class="size-btn w-6 h-6 rounded-lg hover:bg-slate-800 flex items-center justify-center" title="Espessura Grossa">
-              <span class="w-3.5 h-3.5 rounded-full bg-white"></span>
-            </button>
-          </div>
-
-          <div class="flex items-center gap-1">
-            <button id="undoBtn" class="p-2 rounded-xl hover:bg-slate-800 text-slate-300 hover:text-white transition" title="Desfazer (Ctrl+Z)">
-              <i data-lucide="undo-2" class="w-4 h-4"></i>
-            </button>
-            <button id="redoBtn" class="p-2 rounded-xl hover:bg-slate-800 text-slate-300 hover:text-white transition" title="Refazer (Ctrl+Y)">
-              <i data-lucide="redo-2" class="w-4 h-4"></i>
-            </button>
-            <button id="clearPageBtn" class="p-2 rounded-xl hover:bg-red-500/20 text-slate-300 hover:text-red-400 transition" title="Limpar Página Atual">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <div id="bhaStepsOut" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 font-mono-math text-[10px] text-slate-200 space-y-1 leading-relaxed max-h-40 overflow-y-auto">
+              <!-- Passos gerados via JS -->
+            </div>
+            <button id="pasteBhaskaraBtn" class="w-full py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] transition">
+              Colar Resolução na Lousa
             </button>
           </div>
         </div>
@@ -872,37 +798,129 @@
             <button data-manip="base10-1" class="manip-insert-btn py-1.5 rounded-lg bg-amber-400/20 border border-amber-400/60 hover:bg-amber-400 hover:text-slate-950 text-amber-300 text-xs font-bold">Unidade (1)</button>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- Modal Rápido para Editar Fração / Barra de Singapura já inserida na Lousa -->
-    <div id="editFractionModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center p-4">
-      <div class="bg-[#0f172a] text-white border border-amber-500/70 rounded-2xl p-4 w-80 shadow-2xl space-y-3">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-          <span class="text-xs font-bold text-amber-400">Editar Fração / Modelo de Barras</span>
-          <button id="closeEditFractionModal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[10px] text-slate-400 mb-1">Numerador (Pintado)</label>
-            <input id="editFracNum" type="number" min="0" max="24" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono-math font-bold text-amber-400" />
+        <!-- Raízes Quadradas com Tampinhas de Garrafa -->
+        <div class="pt-2 border-t border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-[10px] font-semibold uppercase text-sky-400">Raízes com Tampinhas de Garrafa</p>
+            <span id="bottleCapRootPreview" class="text-[10px] font-mono-math text-slate-300">4 × 4 = 16</span>
           </div>
-          <div>
-            <label class="block text-[10px] text-slate-400 mb-1">Denominador (Total)</label>
-            <input id="editFracDen" type="number" min="1" max="24" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono-math font-bold text-white" />
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] text-slate-400">Cor das tampinhas:</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-cap-fill="#0ea5e9" data-cap-stroke="#0369a1" class="cap-color-btn w-5 h-5 rounded-full bg-sky-500 ring-2 ring-white" title="Azul"></button>
+              <button type="button" data-cap-fill="#ef4444" data-cap-stroke="#b91c1c" class="cap-color-btn w-5 h-5 rounded-full bg-red-500" title="Vermelho"></button>
+              <button type="button" data-cap-fill="#10b981" data-cap-stroke="#047857" class="cap-color-btn w-5 h-5 rounded-full bg-emerald-500" title="Verde"></button>
+              <button type="button" data-cap-fill="#f59e0b" data-cap-stroke="#b45309" class="cap-color-btn w-5 h-5 rounded-full bg-amber-500" title="Âmbar"></button>
+              <button type="button" data-cap-fill="#a855f7" data-cap-stroke="#7e22ce" class="cap-color-btn w-5 h-5 rounded-full bg-purple-500" title="Roxo"></button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="bottleCapNumInput" type="number" min="1" max="100" value="16" class="w-20 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono-math font-bold text-sky-400 focus:outline-none focus:border-sky-500" title="Número de tampinhas (1 a 100)" />
+            <button id="insertBottleCapRootBtn" class="flex-1 py-1.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition shadow">
+              + Inserir Quadrado (√n)
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button type="button" data-cap-n="4" class="cap-preset-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono-math text-slate-300">√4</button>
+            <button type="button" data-cap-n="9" class="cap-preset-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono-math text-slate-300">√9</button>
+            <button type="button" data-cap-n="16" class="cap-preset-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono-math text-slate-300">√16</button>
+            <button type="button" data-cap-n="25" class="cap-preset-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono-math text-slate-300">√25</button>
+            <button type="button" data-cap-n="20" class="cap-preset-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono-math text-slate-300">20 (c/ sobra)</button>
           </div>
         </div>
-        <div>
-          <label class="block text-[10px] text-slate-400 mb-1">Chave Superior (Todo)</label>
-          <input id="editFracTop" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+      </div>
+
+      <!-- Barra de Navegação de Páginas PDF (quando um PDF está aberto) -->
+      <div id="pdfNavBar" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-[#0f172a]/95 text-white border border-slate-700 rounded-xl px-2.5 py-1.5 shadow-xl flex items-center gap-2 text-xs">
+        <button id="pdfPrevPageBtn" class="p-1 hover:bg-slate-800 rounded-lg text-slate-300 hover:text-white transition" title="Página anterior do PDF">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <span id="pdfPageInfo" class="font-mono-math font-semibold text-amber-400">PDF: 1 / 1</span>
+        <button id="pdfNextPageBtn" class="p-1 hover:bg-slate-800 rounded-lg text-slate-300 hover:text-white transition" title="Próxima página do PDF">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+        <button id="pdfCloseBarBtn" class="p-1 hover:bg-red-500/20 rounded-lg text-slate-400 hover:text-red-400 transition" title="Ocultar barra do PDF">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Barra de Ferramentas Flutuante Inferior (Dock) -->
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 bg-[#0f172a]/95 backdrop-blur-md text-white border border-slate-700/80 rounded-2xl px-2.5 py-1.5 shadow-2xl flex items-center gap-1 max-w-[96vw] overflow-x-auto">
+        <!-- Seleção & Navegação -->
+        <button data-tool="select" title="Selecionar e Mover (V)" class="tool-btn p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
+        </button>
+        <button data-tool="hand" title="Mão / Arrastar Tela (H)" class="tool-btn p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="hand" class="w-4 h-4"></i>
+        </button>
+
+        <div class="h-6 w-[1px] bg-slate-700 mx-0.5 shrink-0"></div>
+
+        <!-- Desenho & Texto -->
+        <button data-tool="pen" title="Caneta" class="tool-btn active bg-amber-500 text-slate-950 p-2 rounded-xl transition">
+          <i data-lucide="pen-tool" class="w-4 h-4"></i>
+        </button>
+        <button data-tool="highlighter" title="Marca-Texto" class="tool-btn p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="highlighter" class="w-4 h-4"></i>
+        </button>
+        <button data-tool="eraser" title="Borracha" class="tool-btn p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="eraser" class="w-4 h-4"></i>
+        </button>
+        <button data-tool="text" title="Texto Matemático" class="tool-btn p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="type" class="w-4 h-4"></i>
+        </button>
+
+        <div class="h-6 w-[1px] bg-slate-700 mx-0.5 shrink-0"></div>
+
+        <!-- Paleta de Cores -->
+        <div class="flex items-center gap-1 px-1 shrink-0">
+          <button data-color="#0f172a" title="Preto / Branco (Quadro-Negro)" class="color-btn w-5 h-5 rounded-full bg-slate-900 border border-slate-400 ring-2 ring-amber-400"></button>
+          <button data-color="#2563eb" title="Azul" class="color-btn w-5 h-5 rounded-full bg-blue-600"></button>
+          <button data-color="#ef4444" title="Vermelho" class="color-btn w-5 h-5 rounded-full bg-red-500"></button>
+          <button data-color="#10b981" title="Verde" class="color-btn w-5 h-5 rounded-full bg-emerald-500"></button>
+          <button data-color="#f59e0b" title="Âmbar" class="color-btn w-5 h-5 rounded-full bg-amber-500"></button>
         </div>
-        <div>
-          <label class="block text-[10px] text-slate-400 mb-1">Chave Inferior (Parte)</label>
-          <input id="editFracBottom" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+
+        <div class="h-6 w-[1px] bg-slate-700 mx-0.5 shrink-0"></div>
+
+        <!-- Espessura do Traço -->
+        <div class="flex items-center gap-0.5 shrink-0">
+          <button data-size="2" title="Fino" class="size-btn px-1.5 py-1 rounded-lg hover:bg-slate-800 flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-white"></span></button>
+          <button data-size="3.5" title="Médio" class="size-btn active bg-slate-700 px-1.5 py-1 rounded-lg hover:bg-slate-800 flex items-center justify-center"><span class="w-2.5 h-2.5 rounded-full bg-white"></span></button>
+          <button data-size="6" title="Grosso" class="size-btn px-1.5 py-1 rounded-lg hover:bg-slate-800 flex items-center justify-center"><span class="w-3.5 h-3.5 rounded-full bg-white"></span></button>
         </div>
-        <div class="flex justify-end gap-2 pt-1">
-          <button id="saveEditFractionBtn" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Aplicar Alterações</button>
-        </div>
+
+        <div class="h-6 w-[1px] bg-slate-700 mx-0.5 shrink-0"></div>
+
+        <!-- Figuras, Frações e Instrumentos -->
+        <button id="toggleShapesMenuBtn" title="Figuras Geométricas e Sólidos 3D" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 transition shrink-0">
+          <i data-lucide="shapes" class="w-4 h-4 text-amber-400"></i>
+          <span class="hidden sm:inline">Figuras</span>
+        </button>
+        <button id="toggleManipulativesBtn" title="Frações e Modelo de Barras de Singapura" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 transition shrink-0">
+          <i data-lucide="blocks" class="w-4 h-4 text-sky-400"></i>
+          <span class="hidden md:inline">Frações</span>
+        </button>
+        <button id="toggleProtractorBtn" title="Transferidor Virtual (180°)" class="p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-amber-400 transition shrink-0">
+          <i data-lucide="gauge" class="w-4 h-4"></i>
+        </button>
+        <button id="toggleCompassBtn" title="Compasso Virtual" class="p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-amber-400 transition shrink-0">
+          <i data-lucide="compass" class="w-4 h-4"></i>
+        </button>
+
+        <div class="h-6 w-[1px] bg-slate-700 mx-0.5 shrink-0"></div>
+
+        <!-- Desfazer, Refazer e Limpar -->
+        <button id="undoBtn" title="Desfazer (Ctrl+Z)" class="p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition shrink-0">
+          <i data-lucide="undo-2" class="w-4 h-4"></i>
+        </button>
+        <button id="redoBtn" title="Refazer (Ctrl+Y)" class="p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition shrink-0">
+          <i data-lucide="redo-2" class="w-4 h-4"></i>
+        </button>
+        <button id="clearPageBtn" title="Limpar Página" class="p-2 rounded-xl text-slate-300 hover:bg-red-500/20 hover:text-red-400 transition shrink-0">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
       </div>
     </div>
 
@@ -927,6 +945,39 @@
         </div>
         <div class="flex justify-end gap-2 pt-1">
           <button id="saveEditAngleBtn" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Aplicar Ângulo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Rápido para Editar Fração / Modelo de Barras de Singapura na Lousa -->
+    <div id="editFractionModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+      <div class="bg-[#0f172a] text-white border border-amber-500/70 rounded-2xl p-4 w-80 shadow-2xl space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <span class="text-xs font-bold text-amber-400">Editar Fração / Barra de Singapura</span>
+          <button id="closeEditFractionModal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Numerador</label>
+            <input id="editFracNum" type="number" min="0" max="24" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono-math font-bold text-amber-400 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Denominador</label>
+            <input id="editFracDen" type="number" min="1" max="24" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono-math font-bold text-white focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Chave Superior</label>
+            <input id="editFracTop" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Chave Inferior</label>
+            <input id="editFracBottom" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="saveEditFractionBtn" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Salvar Alterações</button>
         </div>
       </div>
     </div>
@@ -1429,6 +1480,55 @@
           bgCtx.fillStyle = '#0f172a';
           bgCtx.font = 'bold 13px Inter, sans-serif';
           bgCtx.fillText('0', cx - 8, cy + 12);
+        } else if (bgType === 'dotgrid') {
+          // Malha Pontilhada (Dot Grid)
+          bgCtx.fillStyle = '#ffffff';
+          bgCtx.fillRect(0, 0, w, h);
+
+          const step = 28 * zoom;
+          const startX = ((panX % step) + step) % step;
+          const startY = ((panY % step) + step) % step;
+
+          bgCtx.fillStyle = '#94a3b8';
+          for (let x = startX; x < w; x += step) {
+            for (let y = startY; y < h; y += step) {
+              bgCtx.beginPath();
+              bgCtx.arc(x, y, Math.max(1.2, 1.8 * zoom), 0, Math.PI * 2);
+              bgCtx.fill();
+            }
+          }
+        } else if (bgType === 'isometric') {
+          // Grade Isométrica (30°) ideal para sólidos 3D
+          bgCtx.fillStyle = '#ffffff';
+          bgCtx.fillRect(0, 0, w, h);
+
+          const step = 36 * zoom;
+          const startX = ((panX % step) + step) % step;
+          const startY = ((panY % step) + step) % step;
+          const diag = Math.max(w, h) * 1.5;
+          const slope = Math.tan(Math.PI / 6); // 30 graus
+
+          bgCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          bgCtx.lineWidth = 1;
+          bgCtx.beginPath();
+
+          // Linhas verticais
+          for (let x = startX; x < w; x += step) {
+            bgCtx.moveTo(x, 0);
+            bgCtx.lineTo(x, h);
+          }
+
+          // Diagonais +30° e -30°
+          const yStep = step / Math.cos(Math.PI / 6);
+          const isoStartY = ((panY % yStep) + yStep) % yStep;
+          for (let y = -diag; y < h + diag; y += yStep) {
+            const yy = y + isoStartY;
+            bgCtx.moveTo(0, yy);
+            bgCtx.lineTo(w, yy + w * slope);
+            bgCtx.moveTo(0, yy);
+            bgCtx.lineTo(w, yy - w * slope);
+          }
+          bgCtx.stroke();
         }
 
         updateBgSelectorsUI(bgType);
@@ -1756,6 +1856,9 @@
 
         } else if (action.type === 'singaporeFraction') {
           drawSingaporeFractionModel(ctx, action);
+
+        } else if (action.type === 'bottleCapRoot') {
+          drawBottleCapRoot(ctx, action);
 
         } else if (action.type === 'manipulative') {
           drawManipulativeBlock(ctx, action);
@@ -2319,6 +2422,161 @@
         ctx.restore();
       }
 
+      // Renderiza Raízes Quadradas com Tampinhas de Garrafa Coloridas
+      function drawBottleCapRoot(ctx, action) {
+        const { x, y, total } = action;
+        const capFill = action.capFill || '#0ea5e9';
+        const capStroke = action.capStroke || '#0369a1';
+        const isBlackboard = getCurrentPage().bgType === 'blackboard';
+        const textCol = isBlackboard ? '#f8fafc' : '#0f172a';
+        const borderCol = isBlackboard ? '#cbd5e1' : '#334155';
+
+        const n = Math.max(1, Math.min(100, parseInt(total, 10) || 1));
+        const side = Math.floor(Math.sqrt(n));
+        const perfect = side * side;
+        const remainder = n - perfect;
+
+        const r = side >= 8 ? 11 : side >= 6 ? 13 : 16;
+        const gap = 7;
+        const step = r * 2 + gap;
+        const gridW = side * step - gap;
+        const gridH = side * step - gap;
+        const padTop = 34;
+
+        ctx.save();
+
+        // Título explicativo acima do quadrado
+        ctx.fillStyle = textCol;
+        ctx.font = 'bold 13px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        const title = remainder === 0
+          ? `√${n} = ${side}  (${side} × ${side})`
+          : `√${n} ≈ ${side}  (${side}² = ${perfect}, sobra ${remainder})`;
+        ctx.fillText(title, x, y);
+
+        // Chave superior indicando o lado do quadrado
+        drawBracket(ctx, x, y + padTop - 6, gridW, -8, borderCol);
+
+        // Desenha cada tampinha do quadrado perfeito com a cor escolhida
+        for (let row = 0; row < side; row++) {
+          for (let col = 0; col < side; col++) {
+            const cx = x + col * step + r;
+            const cy = y + padTop + row * step + r;
+            drawSingleBottleCap(ctx, cx, cy, r, capFill, capStroke);
+          }
+        }
+
+        // Desenha as tampinhas que sobraram (em destaque âmbar/laranja) ao lado do quadrado
+        if (remainder > 0) {
+          const remStartX = x + gridW + 24;
+          const remFill = capFill === '#f59e0b' ? '#ef4444' : '#f59e0b';
+          const remStroke = capFill === '#f59e0b' ? '#b91c1c' : '#b45309';
+          for (let i = 0; i < remainder; i++) {
+            const rr = i % side;
+            const rc = Math.floor(i / side);
+            const cx = remStartX + rc * step + r;
+            const cy = y + padTop + rr * step + r;
+            drawSingleBottleCap(ctx, cx, cy, r, remFill, remStroke);
+          }
+          ctx.fillStyle = isBlackboard ? '#fbbf24' : '#b45309';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.fillText(`Sobra: ${remainder}`, remStartX, y + padTop + Math.min(remainder, side) * step + 4);
+        }
+
+        // Etiqueta inferior com a medida do lado
+        ctx.fillStyle = isBlackboard ? '#f8fafc' : capStroke;
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`lado = ${side}`, x + gridW / 2, y + padTop + gridH + 10);
+
+        ctx.restore();
+      }
+
+      function drawSingleBottleCap(ctx, cx, cy, r, fill, stroke) {
+        ctx.save();
+
+        // Sombra suave projetada na lousa para efeito 3D realista
+        ctx.beginPath();
+        ctx.arc(cx + 1.5, cy + 2.5, r + 1.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.fill();
+
+        // Borda serrilhada realista da tampinha (18 dentes)
+        ctx.beginPath();
+        const teeth = 18;
+        for (let i = 0; i < teeth * 2; i++) {
+          const ang = (i * Math.PI) / teeth;
+          const rad = i % 2 === 0 ? r + 2 : r - 0.6;
+          const px = cx + rad * Math.cos(ang);
+          const py = cy + rad * Math.sin(ang);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = stroke;
+        ctx.fill();
+
+        // Base principal da tampa com gradiente sutil de volume
+        const grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+        grad.addColorStop(0, fill);
+        grad.addColorStop(1, stroke);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 1.2, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Aro metálico / vinco interno da tampinha
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.68, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Reflexo de brilho curvo no topo esquerdo
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.22, cy - r * 0.22, r * 0.28, Math.PI * 0.9, Math.PI * 1.9);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawSingleBottleCap(ctx, cx, cy, r, fill, stroke) {
+        ctx.save();
+        // Borda serrilhada sutil da tampinha
+        ctx.beginPath();
+        const teeth = 12;
+        for (let i = 0; i < teeth * 2; i++) {
+          const ang = (i * Math.PI) / teeth;
+          const rad = i % 2 === 0 ? r + 1.5 : r - 0.5;
+          const px = cx + rad * Math.cos(ang);
+          const py = cy + rad * Math.sin(ang);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = stroke;
+        ctx.fill();
+
+        // Topo liso da tampinha
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+
+        // Brilho interno sutil
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.25, cy - r * 0.25, r * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.fill();
+        ctx.restore();
+      }
+
       // Auxiliar para retângulo arredondado no Canvas
       function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
         ctx.beginPath();
@@ -2782,7 +3040,7 @@
         if (action.type === 'definitionCard') {
           return { x: action.x, y: action.y, w: 340, h: 135 };
         }
-        if (action.type === 'solid3d' || action.type === 'manipulative' || action.type === 'image' || action.type === 'singaporeFraction') {
+        if (action.type === 'solid3d' || action.type === 'manipulative' || action.type === 'image' || action.type === 'singaporeFraction' || action.type === 'bottleCapRoot') {
           return { x: action.x, y: action.y, w: action.w, h: action.h };
         }
         if (action.type === 'exerciseBanner') {
@@ -2874,7 +3132,7 @@
         } else if (action.type === 'shape') {
           action.x1 += dx; action.y1 += dy;
           action.x2 += dx; action.y2 += dy;
-        } else if (action.type === 'text' || action.type === 'definitionCard' || action.type === 'solid3d' || action.type === 'manipulative' || action.type === 'image' || action.type === 'singaporeFraction') {
+        } else if (action.type === 'text' || action.type === 'definitionCard' || action.type === 'solid3d' || action.type === 'manipulative' || action.type === 'image' || action.type === 'singaporeFraction' || action.type === 'bottleCapRoot') {
           action.x += dx; action.y += dy;
         }
       }
@@ -3614,6 +3872,64 @@
         });
       });
 
+      // Eventos da ferramenta de Raízes com Tampinhas de Garrafa
+      const bottleCapNumInput = document.getElementById('bottleCapNumInput');
+      const bottleCapRootPreview = document.getElementById('bottleCapRootPreview');
+      let selectedCapFill = '#0ea5e9';
+      let selectedCapStroke = '#0369a1';
+
+      document.querySelectorAll('.cap-color-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedCapFill = btn.dataset.capFill;
+          selectedCapStroke = btn.dataset.capStroke;
+          document.querySelectorAll('.cap-color-btn').forEach(b => b.classList.remove('ring-2', 'ring-white'));
+          btn.classList.add('ring-2', 'ring-white');
+        });
+      });
+
+      function updateBottleCapPreview() {
+        const n = Math.max(1, Math.min(100, parseInt(bottleCapNumInput.value, 10) || 1));
+        const side = Math.floor(Math.sqrt(n));
+        const rem = n - side * side;
+        bottleCapRootPreview.textContent = rem === 0
+          ? `${side} × ${side} = ${n}`
+          : `${side}×${side} + ${rem}`;
+      }
+      bottleCapNumInput.addEventListener('input', updateBottleCapPreview);
+      document.querySelectorAll('.cap-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          bottleCapNumInput.value = btn.dataset.capN;
+          updateBottleCapPreview();
+        });
+      });
+      document.getElementById('insertBottleCapRootBtn').addEventListener('click', () => {
+        const total = Math.max(1, Math.min(100, parseInt(bottleCapNumInput.value, 10) || 16));
+        const side = Math.floor(Math.sqrt(total));
+        const rem = total - side * side;
+        const r = side >= 8 ? 11 : side >= 6 ? 13 : 16;
+        const step = r * 2 + 7;
+        const extraCols = rem > 0 ? Math.max(1, Math.ceil(rem / side)) : 0;
+        const w = side * step + (extraCols > 0 ? extraCols * step + 30 : 0);
+        const h = side * step + 60;
+        const rect = boardContainer.getBoundingClientRect();
+        const pos = screenToWorld(rect.left + 110, rect.top + 130);
+        getCurrentPage().actions.push({
+          type: 'bottleCapRoot',
+          total,
+          capFill: selectedCapFill,
+          capStroke: selectedCapStroke,
+          x: pos.x,
+          y: pos.y,
+          w,
+          h
+        });
+        manipulativesMenu.classList.add('hidden');
+        selectTool('select');
+        state.selectedIndices = [getCurrentPage().actions.length - 1];
+        redrawMainCanvas();
+        showToast(`Raiz de ${total} com tampinhas inserida na lousa!`);
+      });
+
       // Colar Imagens / Prints de Questões (Ctrl+V)
       window.addEventListener('paste', (e) => {
         const items = e.clipboardData?.items;
@@ -3992,48 +4308,53 @@
         showToast('Imagem PNG da lousa baixada!');
       });
 
-      // ===================================================================
-      // 8. INSTRUMENTOS GEOMÉTRICOS INTERATIVOS (RÉGUA & TRANSFERIDOR)
-      // ===================================================================
-      // --- 8.1 Régua Virtual ---
-      const virtualRuler = document.getElementById('virtualRuler');
-      const rulerTicks = document.getElementById('rulerTicks');
-      const rulerAngleBadge = document.getElementById('rulerAngleBadge');
+      // Exportar Aula Inteira para PDF (todas as páginas da aula atual)
+      document.getElementById('exportPdfLessonBtn').addEventListener('click', () => {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          showToast('Biblioteca PDF ainda carregando. Tente novamente.');
+          return;
+        }
+        const { jsPDF } = window.jspdf;
+        const rect = boardContainer.getBoundingClientRect();
+        const isLandscape = rect.width >= rect.height;
+        const pdf = new jsPDF({
+          orientation: isLandscape ? 'landscape' : 'portrait',
+          unit: 'px',
+          format: [rect.width, rect.height]
+        });
 
-      // Desenha marcações em cm e mm na régua (30px = 1cm)
-      function buildRulerTicks() {
-        let html = '';
-        const pxPerCm = 30;
-        const totalCm = 15;
-        for (let mm = 0; mm <= totalCm * 10; mm++) {
-          const left = 10 + mm * (pxPerCm / 10);
-          if (left > 450) break;
-          const isCm = mm % 10 === 0;
-          const isHalfCm = mm % 5 === 0 && !isCm;
-          const h = isCm ? 14 : isHalfCm ? 9 : 5;
-          html += `<div style="left:${left}px; height:${h}px;" class="absolute top-0 w-[1px] bg-amber-950/80"></div>`;
-          if (isCm) {
-            html += `<span style="left:${left - 4}px;" class="absolute top-3.5 text-[9px] font-mono-math font-bold text-amber-950">${mm / 10}</span>`;
+        const originalPageIndex = state.currentPageIndex;
+        const lesson = getCurrentLesson();
+
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = bgCanvas.width;
+        tempCanvas.height = bgCanvas.height;
+        const tCtx = tempCanvas.getContext('2d');
+
+        lesson.pages.forEach((p, idx) => {
+          state.currentPageIndex = idx;
+          renderBackground();
+          redrawMainCanvas();
+
+          tCtx.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
+          tCtx.drawImage(bgCanvas, 0, 0);
+          tCtx.drawImage(mainCanvas, 0, 0);
+
+          if (idx > 0) {
+            pdf.addPage([rect.width, rect.height], isLandscape ? 'landscape' : 'portrait');
           }
-        }
-        rulerTicks.innerHTML = html;
-      }
-      buildRulerTicks();
+          const imgData = tempCanvas.toDataURL('image/png');
+          pdf.addImage(imgData, 'PNG', 0, 0, rect.width, rect.height);
+        });
 
-      function updateRulerTransform() {
-        virtualRuler.style.left = `${state.ruler.x}px`;
-        virtualRuler.style.top = `${state.ruler.y}px`;
-        virtualRuler.style.transform = `rotate(${state.ruler.angle}deg)`;
-        rulerAngleBadge.textContent = `${Math.round(state.ruler.angle)}°`;
-      }
+        // Restaura a página que o professor estava vendo
+        state.currentPageIndex = originalPageIndex;
+        renderBackground();
+        redrawMainCanvas();
 
-      document.getElementById('toggleRulerBtn').addEventListener('click', () => {
-        state.ruler.visible = !state.ruler.visible;
-        virtualRuler.classList.toggle('hidden', !state.ruler.visible);
-        if (state.ruler.visible) {
-          updateRulerTransform();
-          showToast('Régua ativada! Passe a caneta perto da borda superior para traçar reto.');
-        }
+        const safeLesson = (lesson.title || 'aula_mathboard').toLowerCase().replace(/[^a-z0-9]+/gi, '_');
+        pdf.save(`${safeLesson}.pdf`);
+        showToast(`PDF gerado com ${lesson.pages.length} página(s)!`);
       });
 
       document.getElementById('closeRulerBtn').addEventListener('click', () => {
@@ -5261,6 +5582,68 @@
         showToast('Parábola plotada no plano cartesiano!');
       });
 
+      // Gerador de Resolução Passo a Passo (Fórmula de Bhaskara)
+      const bhaA = document.getElementById('bhaA');
+      const bhaB = document.getElementById('bhaB');
+      const bhaC = document.getElementById('bhaC');
+      const bhaStepsOut = document.getElementById('bhaStepsOut');
+      let lastBhaskaraText = '';
+
+      function updateBhaskaraSteps() {
+        const a = parseFloat(bhaA.value) || 0;
+        const b = parseFloat(bhaB.value) || 0;
+        const c = parseFloat(bhaC.value) || 0;
+
+        if (a === 0) {
+          const msg = b !== 0
+            ? `Equação do 1º grau:\n${b}x + (${c}) = 0\nx = ${(-c / b).toFixed(2)}`
+            : 'Informe a ≠ 0 para equação do 2º grau.';
+          bhaStepsOut.innerHTML = msg.replace(/\n/g, '<br>');
+          lastBhaskaraText = msg;
+          return;
+        }
+
+        const delta = b * b - 4 * a * c;
+        const vx = (-b / (2 * a)).toFixed(2);
+        const vy = (-delta / (4 * a)).toFixed(2);
+
+        const lines = [
+          `${a}x² ${b >= 0 ? '+' : '-'} ${Math.abs(b)}x ${c >= 0 ? '+' : '-'} ${Math.abs(c)} = 0`,
+          `Δ = (${b})² - 4·(${a})·(${c}) = ${delta.toFixed(2)}`
+        ];
+
+        if (delta > 0) {
+          const sqrtD = Math.sqrt(delta);
+          const x1 = ((-b + sqrtD) / (2 * a)).toFixed(2);
+          const x2 = ((-b - sqrtD) / (2 * a)).toFixed(2);
+          lines.push(`x = (${-b} ± √${delta.toFixed(2)}) / ${(2 * a)}`);
+          lines.push(`x₁ = ${x1}  |  x₂ = ${x2}`);
+        } else if (delta === 0) {
+          const x1 = (-b / (2 * a)).toFixed(2);
+          lines.push(`Raiz única: x₁ = x₂ = ${x1}`);
+        } else {
+          lines.push('Δ < 0 → Não possui raízes reais.');
+        }
+        lines.push(`Vértice: V(${vx}, ${vy})`);
+
+        bhaStepsOut.innerHTML = lines.map(l => `<div>${l}</div>`).join('');
+        lastBhaskaraText = lines.join('\n');
+      }
+
+      [bhaA, bhaB, bhaC].forEach(el => el.addEventListener('input', updateBhaskaraSteps));
+      document.getElementById('pasteBhaskaraBtn').addEventListener('click', () => {
+        if (!lastBhaskaraText) updateBhaskaraSteps();
+        getCurrentPage().actions.push({
+          type: 'text',
+          text: lastBhaskaraText,
+          color: state.color,
+          x: 70,
+          y: 120
+        });
+        redrawMainCanvas();
+        showToast('Resolução de Bhaskara colada na lousa!');
+      });
+
       // Filtro do Banco Rápido de Questões
       let activeQuestionCat = 'Todas';
       const originalPresetTasks = [
@@ -5355,6 +5738,7 @@
       drawTrigCircle();
       updateAfimReadout();
       updateQuadReadout();
+      updateBhaskaraSteps();
       resizeCanvases();
     });
   </script>
