@@ -156,7 +156,7 @@
       <label class="block text-[11px] font-semibold text-slate-300">Assistência Geométrica:</label>
       <div class="grid grid-cols-1 gap-1.5">
         <button id="toggleAutoShapeBtn" class="w-full px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-left text-xs font-semibold flex items-center justify-between transition">
-          <span class="flex items-center gap-2"><i data-lucide="wand-2" class="w-4 h-4 text-amber-400"></i> Auto-Forma & Letras (A-Z)</span>
+          <span class="flex items-center gap-2"><i data-lucide="wand-2" class="w-4 h-4 text-amber-400"></i> Auto-Forma (Geométricas)</span>
           <span id="autoShapeBadge" class="px-1.5 py-0.5 rounded bg-slate-700 text-[10px] text-slate-300">OFF</span>
         </button>
         <button id="toggleMeasurementsBtn" class="w-full px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-left text-xs font-semibold flex items-center justify-between transition">
@@ -1603,8 +1603,19 @@
 
           ctx.beginPath();
           ctx.moveTo(action.points[0].x, action.points[0].y);
-          for (let i = 1; i < action.points.length; i++) {
-            ctx.lineTo(action.points[i].x, action.points[i].y);
+          if (action.points.length === 2 || action.tool === 'eraser') {
+            for (let i = 1; i < action.points.length; i++) {
+              ctx.lineTo(action.points[i].x, action.points[i].y);
+            }
+          } else {
+            // Curvas quadráticas suaves para uma caligrafia fluida e natural
+            for (let i = 1; i < action.points.length - 1; i++) {
+              const midX = (action.points[i].x + action.points[i + 1].x) / 2;
+              const midY = (action.points[i].y + action.points[i + 1].y) / 2;
+              ctx.quadraticCurveTo(action.points[i].x, action.points[i].y, midX, midY);
+            }
+            const lastPt = action.points[action.points.length - 1];
+            ctx.lineTo(lastPt.x, lastPt.y);
           }
           ctx.stroke();
 
@@ -2664,29 +2675,33 @@
           const snappedScreenX = state.ruler.x + clampedU * cos - offsetV * sin;
           const snappedScreenY = state.ruler.y + clampedU * sin + offsetV * cos;
           const rect = mainCanvas.getBoundingClientRect();
-          const worldPt = screenToWorld(snappedScreenX + rect.left, snappedScreenY + rect.top);
-          return { x: worldPt.x, y: worldPt.y, snapped: true };
+          return screenToWorld(rect.left + snappedScreenX, rect.top + snappedScreenY);
         }
+
         return pt;
       }
 
-      // Suavização de escrita (média móvel leve para eliminar tremor)
+      // Suavização de escrita (média móvel dupla para caligrafia ainda mais limpa)
       function smoothPoints(points) {
         if (points.length < 3) return points;
-        const smoothed = [points[0]];
-        for (let i = 1; i < points.length - 1; i++) {
-          smoothed.push({
-            x: (points[i - 1].x + points[i].x * 2 + points[i + 1].x) / 4,
-            y: (points[i - 1].y + points[i].y * 2 + points[i + 1].y) / 4
-          });
+        let current = points;
+        for (let pass = 0; pass < 2; pass++) {
+          const smoothed = [current[0]];
+          for (let i = 1; i < current.length - 1; i++) {
+            smoothed.push({
+              x: (current[i - 1].x + current[i].x * 2 + current[i + 1].x) / 4,
+              y: (current[i - 1].y + current[i].y * 2 + current[i + 1].y) / 4
+            });
+          }
+          smoothed.push(current[current.length - 1]);
+          current = smoothed;
         }
-        smoothed.push(points[points.length - 1]);
-        return smoothed;
+        return current;
       }
 
       // Reconhecimento inteligente de formas (Reta, Círculo, Triângulo, Retângulo)
       function recognizeGeometricShape(points, color, lineWidth) {
-        if (!points || points.length < 6) return null;
+        if (!points || points.length < 8) return null;
 
         const first = points[0];
         const last = points[points.length - 1];
@@ -2707,12 +2722,13 @@
         const width = maxX - minX;
         const height = maxY - minY;
         const diag = Math.hypot(width, height);
-        if (diag < 18) return null;
+        // Ignora traços pequenos (letras e números) para não convertê-los em formas
+        if (diag < 38 || pathLen < 42) return null;
 
         const startEndDist = Math.hypot(last.x - first.x, last.y - first.y);
 
         // 1. Linha reta (distância direta muito próxima do comprimento total do traço)
-        if (startEndDist / pathLen > 0.91) {
+        if (startEndDist / pathLen > 0.94 && diag >= 45) {
           let x1 = first.x, y1 = first.y, x2 = last.x, y2 = last.y;
           const angle = Math.abs((Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI);
           if (angle < 5 || angle > 175) y2 = y1; // Alinha horizontal
@@ -2720,8 +2736,9 @@
           return { type: 'shape', shape: 'line', color, lineWidth, x1, y1, x2, y2 };
         }
 
-        // 2. Formas fechadas (ponto inicial próximo ao final)
-        if (startEndDist < Math.max(36, diag * 0.28)) {
+        // 2. Formas fechadas (critério mais rígido para não confundir "2", "S", "C", "G" com formas)
+        const isClearlyClosed = startEndDist < Math.min(28, diag * 0.18);
+        if (isClearlyClosed && width >= 28 && height >= 28) {
           const cx = (minX + maxX) / 2;
           const cy = (minY + maxY) / 2;
           const avgR = points.reduce((acc, p) => acc + Math.hypot(p.x - cx, p.y - cy), 0) / points.length;
@@ -2729,7 +2746,7 @@
           const aspect = Math.min(width, height) / Math.max(width, height);
 
           // Círculo
-          if (varianceR / avgR < 0.16 && aspect > 0.72) {
+          if (varianceR / avgR < 0.14 && aspect > 0.74) {
             return {
               type: 'shape',
               shape: 'circle',
@@ -2753,9 +2770,9 @@
           const boxArea = Math.max(1, width * height);
           const fillRatio = area / boxArea;
 
-          if (fillRatio < 0.63) {
+          if (fillRatio > 0.34 && fillRatio < 0.60) {
             return { type: 'shape', shape: 'triangle', color, lineWidth, x1: minX, y1: minY, x2: maxX, y2: maxY };
-          } else {
+          } else if (fillRatio >= 0.68) {
             return { type: 'shape', shape: 'rect', color, lineWidth, x1: minX, y1: minY, x2: maxX, y2: maxY };
           }
         }
@@ -3498,7 +3515,7 @@
 
         if (state.currentStroke) {
           if (state.currentStroke.points.length > 1) {
-            // Se Modo Auto-Forma estiver ligado na caneta, tenta converter forma geométrica ou letras/escrita
+            // Se Modo Auto-Forma estiver ligado na caneta, tenta converter apenas formas geométricas
             if (state.tool === 'pen' && state.autoShapeMode) {
               const recognized = recognizeGeometricShape(state.currentStroke.points, state.color, state.lineWidth);
               if (recognized) {
@@ -3515,13 +3532,6 @@
             }
             const savedStroke = state.currentStroke;
             getCurrentPage().actions.push(savedStroke);
-
-            // Agenda reconhecimento de letras / alfabeto quando Auto-Forma está ativo
-            if (state.tool === 'pen' && state.autoShapeMode) {
-              state.handwritingBuffer.push({ stroke: savedStroke });
-              clearTimeout(state.handwritingTimer);
-              state.handwritingTimer = setTimeout(flushHandwritingBuffer, 850);
-            }
           }
           state.currentStroke = null;
           redrawMainCanvas();
@@ -3747,7 +3757,7 @@
         badge.className = state.autoShapeMode
           ? 'px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-bold'
           : 'px-1.5 py-0.5 rounded bg-slate-700 text-[10px] text-slate-300';
-        showToast(state.autoShapeMode ? 'Auto-Forma & Letras (A-Z) ativado! Escreva ou desenhe.' : 'Auto-Forma & Letras desativado');
+        showToast(state.autoShapeMode ? 'Auto-Forma ativado (apenas figuras geométricas)!' : 'Auto-Forma desativado');
       });
 
       document.getElementById('toggleMeasurementsBtn').addEventListener('click', () => {
