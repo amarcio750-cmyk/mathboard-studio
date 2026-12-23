@@ -864,7 +864,7 @@
         <button data-tool="highlighter" title="Marca-Texto" class="tool-btn p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
           <i data-lucide="highlighter" class="w-4 h-4"></i>
         </button>
-        <button data-tool="eraser" title="Borracha" class="tool-btn p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
+        <button data-tool="eraser" title="Borracha (E)" class="tool-btn p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
           <i data-lucide="eraser" class="w-4 h-4"></i>
         </button>
         <button data-tool="text" title="Texto Matemático" class="tool-btn p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition">
@@ -2011,9 +2011,33 @@
         mainCtx.scale(zoom, zoom);
 
         const actions = page.actions;
-        actions.forEach(action => drawAction(mainCtx, action));
+        // 1. Camada de base protegida: imagens, PDFs, cartões e enunciados (a borracha NÃO apaga estes itens)
+        actions.forEach(action => {
+          if (action.type === 'image' || action.type === 'exerciseBanner' || action.type === 'definitionCard') {
+            drawAction(mainCtx, action);
+          }
+        });
 
+        // 2. Camada de escrita e desenhos: usa um canvas auxiliar para que a borracha apague apenas o que foi escrito
+        const inkCanvas = document.createElement('canvas');
+        inkCanvas.width = rect.width * (window.devicePixelRatio || 1);
+        inkCanvas.height = rect.height * (window.devicePixelRatio || 1);
+        const inkCtx = inkCanvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        inkCtx.translate(panX, panY);
+        inkCtx.scale(zoom, zoom);
+
+        actions.forEach(action => {
+          if (action.type !== 'image' && action.type !== 'exerciseBanner' && action.type !== 'definitionCard') {
+            drawAction(inkCtx, action);
+          }
+        });
+
+        // Compõe a camada de escrita sobre a camada de arquivos abertos
         mainCtx.restore();
+        mainCtx.drawImage(inkCanvas, 0, 0, rect.width, rect.height);
+
         renderSelectionOverlay();
         renderPageSorter();
         saveToLocalStorage();
@@ -3429,12 +3453,18 @@
           const rect = previewCanvas.getBoundingClientRect();
 
           if (state.tool === 'eraser') {
-            // Aplica a borracha em tempo real no canvas principal
-            mainCtx.save();
-            mainCtx.translate(panX, panY);
-            mainCtx.scale(zoom, zoom);
-            drawAction(mainCtx, state.currentStroke);
-            mainCtx.restore();
+            // Pré-visualiza a área sendo apagada em tempo real sem apagar PDFs ou imagens do fundo
+            previewCtx.save();
+            previewCtx.translate(panX, panY);
+            previewCtx.scale(zoom, zoom);
+            previewCtx.beginPath();
+            previewCtx.arc(pos.x, pos.y, (Math.max(64, state.lineWidth * 22) / 2), 0, Math.PI * 2);
+            previewCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            previewCtx.fill();
+            previewCtx.strokeStyle = page.bgType === 'blackboard' ? 'rgba(255, 255, 255, 0.85)' : 'rgba(15, 23, 42, 0.5)';
+            previewCtx.lineWidth = 1.5 / zoom;
+            previewCtx.stroke();
+            previewCtx.restore();
           } else {
             // Pré-visualização ao vivo da Caneta e do Marca-Texto
             previewCtx.clearRect(0, 0, rect.width, rect.height);
@@ -3521,7 +3551,9 @@
               if (recognized) {
                 clearTimeout(state.handwritingTimer);
                 state.handwritingBuffer = [];
-                getCurrentPage().actions.push(recognized);
+                const page = getCurrentPage();
+                page.redoStack = [];
+                page.actions.push(recognized);
                 state.currentStroke = null;
                 redrawMainCanvas();
                 return;
@@ -3530,8 +3562,9 @@
             if (state.tool === 'pen' && state.smoothWriting) {
               state.currentStroke.points = smoothPoints(state.currentStroke.points);
             }
-            const savedStroke = state.currentStroke;
-            getCurrentPage().actions.push(savedStroke);
+            const page = getCurrentPage();
+            page.redoStack = [];
+            page.actions.push(state.currentStroke);
           }
           state.currentStroke = null;
           redrawMainCanvas();
@@ -3552,7 +3585,9 @@
               const rawDeg = Math.round(Math.abs((Math.atan2(state.startPoint.y - pos.y, pos.x - state.startPoint.x) * 180) / Math.PI));
               newShape.angleDeg = Math.max(1, Math.min(359, rawDeg || 45));
             }
-            getCurrentPage().actions.push(newShape);
+            const page = getCurrentPage();
+            page.redoStack = [];
+            page.actions.push(newShape);
             redrawMainCanvas();
           }
         }
@@ -4105,6 +4140,11 @@
           selectTool('select');
         } else if (e.key.toLowerCase() === 'h') {
           selectTool('hand');
+        } else if (e.key.toLowerCase() === 'e') {
+          selectTool('eraser');
+          showToast('Borracha ativada (apaga apenas a escrita)');
+        } else if (e.key.toLowerCase() === 'p') {
+          selectTool('pen');
         } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedIndices.length > 0) {
           e.preventDefault();
           deleteSelectedItems();
@@ -4284,6 +4324,7 @@
           title: title || `Página ${num}`,
           bgType: getCurrentPage().bgType,
           actions: initialAction ? [initialAction] : [],
+          redoStack: [],
           panX: 0,
           panY: 0,
           zoom: 1
